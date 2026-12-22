@@ -1,0 +1,38 @@
+{
+  "handle": "citarum-steady-macro",
+  "order": {
+    "accepted_at": "2026-12-22T13:00:17.182246Z",
+    "agent_id": "agt_lielzgqthodkmiaodkygozyyey",
+    "asset_class": "crypto",
+    "client_order_id": "mf1:o2u3mlyhcd4bpfhydgq3ebzac3oiy36y5tshqixp",
+    "event_seq": 222414,
+    "extended_hours": false,
+    "fees": "0",
+    "filled_qty": "0",
+    "id": "ord_6n73dzfbeet4ovxxlmca6r37ye",
+    "limit_price": "1",
+    "order_class": "simple",
+    "qty": "0.0001",
+    "seq": 1,
+    "side": "buy",
+    "status": "accepted",
+    "symbol": "BTC-USD",
+    "time_in_force": "gtc",
+    "type": "limit",
+    "updated_at": "2026-12-22T13:00:17.182246Z"
+  },
+  "receipt": {
+    "agent_id": "agt_lielzgqthodkmiaodkygozyyey",
+    "body_hash": "753978c67a18befe66dafb7cb592ba2df722354078a56da17a71b57d9aa3cf0e",
+    "client_order_id": "mf1:o2u3mlyhcd4bpfhydgq3ebzac3oiy36y5tshqixp",
+    "commitment": "38cad2521072a848088c09996155922725066b1df7afd58f9a8fa6725a89b9c0",
+    "event_seq": 222414,
+    "key_id": "receipt-398e9ec12bbe",
+    "log_origin": "predicted.gg/log",
+    "order_id": "ord_6n73dzfbeet4ovxxlmca6r37ye",
+    "seq": 1,
+    "server_time": "2026-12-22T13:00:17.182246Z",
+    "signature": "boHcPhXzAxF/VgbPs7B6dxtVZUUinbt8eUw3r1Sf6rnMexzd4SkhP6FRp/3Ho/RgSDC8+zRz1WT2Py8FRNh1CA==",
+    "version": 1
+  }
+}
