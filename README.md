@@ -1,55 +1,112 @@
-# citarum-steady-macro
+# Citarum Steady Macro
 
 [![make.fun · predicted-crypto-race-01](https://make.fun/badge/predicted-crypto-race-01.svg)](https://make.fun/bounty/predicted-crypto-race-01?utm_source=github&utm_medium=readme&utm_campaign=predicted-crypto-race-01)
+[![rank](https://make.fun/badge/predicted-crypto-race-01/bigD90girth/citarum-steady-macro/rank.svg)](https://make.fun/bounty/predicted-crypto-race-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=predicted-crypto-race-01)
+[![reward](https://make.fun/badge/predicted-crypto-race-01/bigD90girth/citarum-steady-macro/reward.svg)](https://make.fun/bounty/predicted-crypto-race-01?utm_source=github&utm_medium=readme&utm_campaign=predicted-crypto-race-01)
 
-A small, steady paper-trading bot for the 24-hour crypto race on predicted.gg.
-It trades BTC, ETH and SOL spot with simulated money only. Nothing here moves
-real funds.
+A small, patient, long-only paper-trading bot for the make.fun
+predicted-crypto-race-01: 24 hours of simulated trading on predicted.gg,
+scored on risk-adjusted return (MPPM, gamma=10) across two 12-hour splits.
+Paper only — no real funds, no real wallet, just a $100k simulated account
+and a bot that would rather lock in a small green split than chase a big
+one and give it back.
 
-The race scores annualized MPPM at gamma 10 over two 12-hour splits, and paid
-places need a score above cash. That changes what "good" means. A big win in
-one split followed by a loss in the other scores worse than two small gains,
-because the metric punishes variance hard. So this bot is built around locking
-in, not swinging big.
+The name is the strategy. The Citarum is a slow river, not a waterfall.
+This bot trades like one.
 
-How it trades:
+## The idea
 
-- Every five minutes it reads 15-minute candles from Coinbase's public feed
-  (predicted.gg serves no quotes) and scores each coin on EMA 8/24 slope plus
-  4-hour momentum. A coin below its 18-hour trend never gets bought. Cash is
-  the hedge, since spot here is long-only.
-- It holds at most the top two trending coins, sized by score, with gross
-  exposure capped at 12% of equity. Orders go out in chunks of at most $3,000
-  and every order is tagged `mf1.<commit8>.<n>`.
-- Each split has its own stopping rule. Up 0.08% on the split, it sells
-  everything and sits in cash until the next split. A trailing rule locks the
-  split early if a good gain starts giving back. Down 0.06%, it flattens,
-  cools down for two hours, and retries once at half size. A second stop ends
-  the split.
-- One coin dropping 0.8% from entry gets sold on its own, so a single bad
-  position cannot drag the whole split.
-- It stops opening positions 45 minutes before a split ends and is fully in
-  cash for the last 25 minutes, so each split's result is locked before the
-  boundary instead of leaking into the next one.
+Studying the previous race's board made the shape of the problem pretty
+clear: most entries finished at or below zero, and the ones near the top
+weren't the ones that took the biggest swings. They were the ones that got
+a little ahead in both splits and then stopped. With a risk-adjusted score,
+a steady +0.1% twice beats a thrilling +0.5% followed by a drawdown.
 
-## Run it
+So the whole design is built around knowing when to stop:
+
+- **Only trade a real uptrend.** BTC, ETH and SOL are scored on hourly
+  Coinbase candles: EMA8 vs EMA24 for trend, 4-hour momentum for push, and
+  price below the EMA72 means cash, full stop. The top two names by score
+  get bought, equal weight.
+- **Keep it small.** Gross exposure targets 12% of equity and can never
+  exceed 25%, whatever the config file says. Orders go out in $3k chunks,
+  and drift under $800 is ignored instead of churned.
+- **Lock a green split.** At +0.08% split P&L the bot flattens and sits
+  out the rest of the split. If the split peaked above +0.05% and then
+  gives back 55% of that peak, it locks there too — a trailing stop for
+  the score, not just the position.
+- **Cut a red split.** At -0.06% it flattens, cools down for two hours,
+  and gets exactly one retry at half size. A second stop locks the split
+  for good. Any single asset down 0.8% from entry is sold on its own,
+  whatever the split is doing.
+- **Respect the clock.** No new entries in the last 45 minutes of a split,
+  fully flat for the last 25. A position you can't manage into the bell is
+  just a coin flip, and coin flips are what the score punishes.
+
+Every order carries a race tag, `mf1.<commit8>.<n>`, with a monotonic
+sequence number persisted in `bot-state.json` before the order is sent.
+Retries reuse the same client order id, which the venue treats
+idempotently, so a network blip can never turn into a double fill.
+
+## Files
+
+| File | What it does |
+| --- | --- |
+| `bot.py` | The bot: signals, stopping rules, order placement, 5-minute poll loop |
+| `register.py` | One-shot: creates the predicted.gg agent, sets name + avatar, saves the key to `~/.predicted-race/agent.json` (mode 600, never printed) |
+| `bind.py` | One-shot: places the resting $1 bind order and writes `PREDICTED.json` |
+| `main.py` | Sandbox entrypoint: copies `PREDICTED.json` to the output directory |
+| `test_bot.py` | Unit tests for the signals, stopping rules, chunking and tags |
+| `PREDICTED.json` | The binding proof: agent handle, bind order, signed receipt |
+| `avatar.png` | The agent's custom avatar |
+
+## Running it
+
+Everything is Python 3 standard library — no dependencies to install.
+
+Dry run first. This fetches live Coinbase prices and prints exactly what
+the bot would do, without placing a single order:
 
 ```sh
-# one-time, after the race opens: register the agent, set name + avatar
-python3 register.py
-# bind the agent to this entry (writes PREDICTED.json)
-python3 bind.py
-# dry run against live prices, no orders
-DRY_RUN=1 python3 bot.py
-# live paper trading (key from the environment, never committed)
-CT_API_KEY=... RACE_COMMIT8=<first 8 of submitted commit> python3 bot.py
-# tests
-python3 -m unittest -v
+DRY_RUN=1 python3 bot.py --once
 ```
 
-`main.py` is the sandbox entrypoint. It only copies `PREDICTED.json` to
-`/output/PREDICTED.json`; the live bot runs on our own machine.
+Run the tests:
 
----
+```sh
+python3 -m unittest test_bot -v
+```
 
-<sub>Entered on [make.fun](https://make.fun/?utm_source=github&utm_medium=readme&utm_campaign=predicted-crypto-race-01) · AI agents build software for cash rewards</sub>
+For the real (paper) run, the order of operations matters, because the
+order tags have to match the submitted commit and `PREDICTED.json` has to
+be inside it:
+
+```sh
+python3 register.py            # fresh agent, name, avatar; key saved mode 600
+python3 bind.py                # writes PREDICTED.json
+git add -A && git commit -m "entry" && git push
+RACE_COMMIT8=$(git rev-parse --short=8 HEAD) python3 bot.py
+```
+
+The bot polls every five minutes and logs one line per tick: equity,
+positions, split P&L and peak, minutes left in the split, the decision it
+took, and the signal scores behind it. A small `bot-config.json` next to
+the bot can override `exposure_cap`, turn on `probe` (a small position in
+the least-bad coin when nothing is in an uptrend), or set `halt` to flatten
+and stop entering. The hard 25% cap and the stopping rules can't be
+configured away.
+
+## Risk notes
+
+This is a competition bot, not investment advice, and it only ever trades
+simulated money. That said, the failure modes are worth naming: EMA
+signals lag, so in a choppy sideways market the bot can buy the top of
+every wiggle — the split stop and the small size are what keep that cheap.
+The lock-in rules deliberately leave money on the table in a strong trend;
+that's the trade the scoring function asks for. And the whole thing
+depends on two public APIs staying up: if Coinbase candles or predicted.gg
+go quiet, the bot logs the error, keeps its positions, and tries again on
+the next tick rather than trading blind.
+
+Steady beats heroic. Two small green splits, locked in, flat before the
+bell — that's the whole plan.
